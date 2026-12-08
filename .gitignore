@@ -1,0 +1,10 @@
+# 本仓库只跟踪编排文件（ecfg、说明），不跟踪各配置目录本身。
+# 原因：centaur-emacs / purcell-emacs / sorvin-emacs 等十个子目录各自都是独立仓库，
+# 父仓库如果直接 add，会变成一堆 gitlink（子模块），既提交不了内容，状态也会一直脏。
+/*
+!/.gitignore
+!/ecfg
+!/README.org
+
+# 兜底：万一以后在根目录放了临时文件
+.DS_Store

@@ -1,0 +1,46 @@
+# -*- mode: org; -*-
+#+TITLE: emacs-config
+
+本目录是 Emacs 配置的集散地：每套配置一个子目录，各自独立成仓库；根目录只放一个
+切换器 =ecfg=，负责决定 =~/.emacs.d= 指向谁。
+
+* 现有配置
+
+| 目录 | 说明 |
+|------+------|
+| =sorvin-emacs= | 自建配置：模块化、evil + SPC leader、数据开发向 |
+| =tmhourglass-emacs= | 原先的 =~/.emacs.d=，包在 =var/epkgs= |
+| =centaur-emacs= | 社区成熟配置 |
+| =purcell-emacs= | 社区经典配置，偏轻 |
+| =redguardtoo-emacs= | 社区配置 |
+| =my-emacs.d= / =eason0210-emacs= / =quark-emacs= / =remember-emacs= / =zlsr-emacs= / =emacs.d-win= | 历史备份与试验 |
+
+* ecfg 用法
+
+=ecfg= 已通过软链放进 =/opt/homebrew/bin=，终端里直接可用。
+
+#+begin_src sh
+ecfg                      # 列出全部（带 init.el 的目录），* 为当前默认
+ecfg use sorvin-emacs     # 切换默认：改 ~/.emacs.d 软链，Emacs.app 也生效
+ecfg run sorvin-emacs     # 只用这一次，不改默认（--init-directory）
+ecfg run sorvin-emacs f.sql
+ecfg gui purcell-emacs    # 切默认并打开 Emacs.app
+ecfg status               # 当前默认、软链指向、可执行文件
+ecfg path sorvin-emacs    # 打印绝对路径
+#+end_src
+
+切换原理：=~/.emacs.d= 是指向某套配置的软链。Emacs 在启动时读一次，
+所以切完要重启 Emacs；正在运行的实例不受影响，想同时开两套就用 =ecfg run=。
+
+* 注意事项
+
+1. *不要在这个目录跑* =git clean -xfd=。所有子目录都在 =.gitignore= 里，=clean -x= 会把它们连同配置一起删掉。
+2. 每套配置的 =elpa/= 或 =var/epkgs= 各在自己目录里，切换不会互相污染。
+3. 换机器或换路径后，重新挂一次入口：
+
+#+begin_src sh
+ln -sfn "$HOME/config/emacs-config/ecfg" /opt/homebrew/bin/ecfg
+ln -sfn "$HOME/config/emacs-config/sorvin-emacs" "$HOME/.emacs.d"
+#+end_src
+
+4. 本仓库只跟踪 =ecfg=、=README.org=、=.gitignore=，改配置请进对应子仓库提交。

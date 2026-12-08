@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# ecfg —— Emacs 配置切换器
+#
+# 用法：
+#   ecfg                      列出全部配置（* 为当前默认）
+#   ecfg use <名字>           切换默认：把 ~/.emacs.d 软链指过去
+#                             （Emacs.app 和终端里直接跑 emacs 都跟着变）
+#   ecfg run <名字> [参数…]   用指定配置启动，不改默认
+#                             例：ecfg run sorvin-emacs README.org
+#   ecfg gui <名字>           切换默认并打开 Emacs.app
+#   ecfg status               显示当前默认与软链指向
+#   ecfg path <名字>          打印该配置的绝对路径
+#   ecfg which                终端里实际会用的 Emacs 可执行文件
+#
+# 规则：根目录下带 init.el 的子目录才算一套配置。每套配置自带 elpa/ 和 var/，
+# 切换配置不会互相污染包和会话状态。
+#
+# 环境变量：
+#   EMACS_CONFIG_ROOT  配置根目录，默认 ~/config/emacs-config
+#   EMACS_BIN          优先使用的 Emacs 可执行文件
+
+set -uo pipefail
+
+ROOT="${EMACS_CONFIG_ROOT:-$HOME/config/emacs-config}"
+LINK="$HOME/.emacs.d"
+EMACS_BIN="${EMACS_BIN:-/Applications/Emacs.app/Contents/MacOS/Emacs}"
+
+die() { printf 'ecfg: %s\n' "$*" >&2; exit 1; }
+
+configs() {
+  local d
+  for d in "$ROOT"/*/; do
+    [ -f "${d}init.el" ] || continue
+    basename "$d"
+  done
+}
+
+current() {
+  if [ -L "$LINK" ]; then
+    basename "$(readlink "$LINK")"
+  elif [ -d "$LINK" ]; then
+    printf '(实体目录)\n'
+  else
+    printf '(未设置)\n'
+  fi
+}
+
+resolve() {
+  local name="${1:-}"
+  [ -n "$name" ] || die "没给配置名。先跑 ecfg 看列表"
+  [ -f "$ROOT/$name/init.el" ] || die "没有这套配置：$name（ecfg 可看列表）"
+  printf '%s\n' "$ROOT/$name"
+}
+
+cmd_list() {
+  local cur n mark when
+  cur="$(current)"
+  printf '  %-22s %s\n' "配置" "init.el 最后修改"
+  configs | while read -r n; do
+    mark=" "
+    [ "$n" = "$cur" ] && mark="*"
+    when="$(date -r "$ROOT/$n/init.el" '+%Y-%m-%d %H:%M' 2>/dev/null)"
+    printf '%s %-22s %s\n' "$mark" "$n" "$when"
+  done
+  printf '\n当前默认：%s    （%s）\n' "$cur" "$LINK"
+}
+
+cmd_use() {
+  local dir name
+  dir="$(resolve "${1:-}")"
+  name="$(basename "$dir")"
+  if [ -e "$LINK" ] && [ ! -L "$LINK" ]; then
+    die "$LINK 是个真实目录，不敢覆盖。确认里面的东西都有备份后手动处理"
+  fi
+  ln -sfn "$dir" "$LINK"
+  printf '已切换到 %s\n  %s -> %s\n' "$name" "$LINK" "$dir"
+}
+
+cmd_run() {
+  local dir bin
+  dir="$(resolve "${1:-}")"
+  shift
+  bin="$EMACS_BIN"
+  [ -x "$bin" ] || bin="$(command -v emacs || true)"
+  [ -x "$bin" ] || die "找不到 Emacs，用 EMACS_BIN 指定"
+  exec "$bin" --init-directory="$dir" "$@"
+}
+
+cmd_gui() {
+  local dir
+  dir="$(resolve "${1:-}")"
+  cmd_use "$(basename "$dir")" >/dev/null
+  printf '以 %s 启动 Emacs.app\n' "$(basename "$dir")"
+  open -a Emacs
+}
+
+cmd_status() {
+  local cur
+  cur="$(current)"
+  printf '当前默认 : %s\n' "$cur"
+  if [ -L "$LINK" ]; then
+    printf '软链指向 : %s\n' "$(readlink "$LINK")"
+    [ -d "$LINK" ] && printf '状态     : 正常\n' || printf '状态     : 目标不存在！\n'
+  fi
+  printf '配置根目录: %s\n' "$ROOT"
+  printf '可执行文件: %s\n' "$( [ -x "$EMACS_BIN" ] && echo "$EMACS_BIN" || echo "未找到" )"
+}
+
+cmd_which() {
+  local bin="$EMACS_BIN"
+  [ -x "$bin" ] || bin="$(command -v emacs || true)"
+  printf '%s\n' "${bin:-未找到}"
+}
+
+case "${1:-}" in
+  ""|list|ls)   cmd_list ;;
+  use)          shift; cmd_use "${1:-}" ;;
+  run)          shift; cmd_run "$@" ;;
+  gui)          shift; cmd_gui "${1:-}" ;;
+  status)       cmd_status ;;
+  path)         shift; resolve "${1:-}" ;;
+  which)        cmd_which ;;
+  -h|--help|help)
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)
+    printf 'ecfg: 不认识的命令 %s\n\n' "$1" >&2
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 1 ;;
+esac
